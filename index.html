@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Universal AI Chat</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-900 text-white flex h-screen">
+
+<!-- Sidebar -->
+<div class="w-72 bg-gray-800 flex flex-col p-4 border-r border-gray-700">
+  <button class="bg-blue-600 rounded-md py-2 px-4 mb-4 hover:bg-blue-500" onclick="newChat()">+ New Chat</button>
+  <div id="chatList" class="flex-1 overflow-y-auto space-y-2"></div>
+  <button class="bg-gray-700 rounded-md py-2 px-4 mt-4 hover:bg-gray-600" onclick="openSettings()">Settings</button>
+</div>
+
+<!-- Chat Area -->
+<div class="flex-1 flex flex-col">
+  <div id="chatBox" class="flex-1 p-4 overflow-y-auto flex flex-col gap-2"></div>
+  <div class="flex p-4 border-t border-gray-700">
+    <input id="input" type="text" placeholder="Ask anything..." class="flex-1 p-2 rounded-md bg-gray-800 border border-gray-600 focus:outline-none">
+    <button class="ml-2 bg-green-600 px-4 py-2 rounded-md hover:bg-green-500" onclick="sendMessage()">Send</button>
+  </div>
+</div>
+
+<!-- Settings Modal -->
+<div id="settingsModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center">
+  <div class="bg-gray-800 p-6 rounded-md w-96">
+    <h2 class="text-lg font-bold mb-4">Settings</h2>
+    <label class="block mb-2">OpenRouter API Key:</label>
+    <input id="apiKey" type="text" class="w-full p-2 rounded-md bg-gray-700 border border-gray-600 mb-4">
+    <label class="block mb-2">Custom Model Name:</label>
+    <input id="modelName" type="text" class="w-full p-2 rounded-md bg-gray-700 border border-gray-600 mb-4">
+    <div class="flex justify-end space-x-2">
+      <button class="px-4 py-2 rounded-md bg-gray-600 hover:bg-gray-500" onclick="closeSettings()">Cancel</button>
+      <button class="px-4 py-2 rounded-md bg-blue-600 hover:bg-blue-500" onclick="saveSettings()">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== Memory + Chat History =====
+let chatHistory = JSON.parse(localStorage.getItem("chatHistory")) || [];
+let currentChat = 0;
+let apiKey = localStorage.getItem("apiKey") || "";
+let modelName = localStorage.getItem("modelName") || "gpt-4";
+
+function save() { localStorage.setItem("chatHistory", JSON.stringify(chatHistory)); renderChats(); }
+function renderChats() {
+  const chatList = document.getElementById("chatList");
+  chatList.innerHTML = chatHistory.map((c,i)=>`<div class="p-2 rounded-md hover:bg-gray-700 cursor-pointer" onclick="loadChat(${i})">Chat ${i+1}</div>`).join("");
+}
+function newChat() { chatHistory.push([]); save(); loadChat(chatHistory.length-1); }
+function loadChat(index) {
+  currentChat = index;
+  const chatBox = document.getElementById("chatBox");
+  chatBox.innerHTML = "";
+  chatHistory[index].forEach(msg => addMessage(msg.text, msg.role, false));
+}
+
+// ===== Add Message =====
+function addMessage(text, role, saveMsg=true) {
+  const chatBox = document.getElementById("chatBox");
+  const msg = document.createElement("div");
+  msg.className = role === "user" ? "self-end bg-blue-600 p-2 rounded-md max-w-[75%]" : "self-start bg-gray-700 p-2 rounded-md max-w-[75%]";
+  msg.innerText = text;
+  chatBox.appendChild(msg);
+  chatBox.scrollTop = chatBox.scrollHeight;
+  if(saveMsg){ chatHistory[currentChat].push({text,role}); save(); }
+}
+
+// ===== Typing Indicator =====
+function typingIndicator() {
+  const chatBox = document.getElementById("chatBox");
+  const msg = document.createElement("div");
+  msg.className = "self-start bg-gray-700 p-2 rounded-md max-w-[75%] italic opacity-60";
+  msg.id = "typing";
+  msg.innerText = "Typing...";
+  chatBox.appendChild(msg);
+  chatBox.scrollTop = chatBox.scrollHeight;
+}
+function removeTyping() { const t=document.getElementById("typing"); if(t) t.remove(); }
+
+// ===== Send Message =====
+async function sendMessage() {
+  const input=document.getElementById("input"); let text=input.value.trim(); if(!text) return;
+  addMessage(text,"user"); input.value=""; typingIndicator();
+
+  // ===== Demo AI Reply (Replace with API call) =====
+  setTimeout(()=>{
+    removeTyping();
+    let context = chatHistory[currentChat].slice(-3).map(m=>m.text).join("\n");
+    let reply = "AI Reply based on context:\n" + context;
+    addMessage(reply,"bot");
+  },1000);
+}
+
+// ===== Settings Modal =====
+function openSettings() { document.getElementById("settingsModal").classList.remove("hidden"); document.getElementById("settingsModal").classList.add("flex"); }
+function closeSettings() { document.getElementById("settingsModal").classList.add("hidden"); document.getElementById("settingsModal").classList.remove("flex"); }
+function saveSettings() {
+  apiKey = document.getElementById("apiKey").value;
+  modelName = document.getElementById("modelName").value || "gpt-4";
+  localStorage.setItem("apiKey", apiKey);
+  localStorage.setItem("modelName", modelName);
+  closeSettings();
+}
+
+// ===== Init =====
+if(chatHistory.length===0) newChat(); else loadChat(0);
+renderChats();
+</script>
+
+</body>
+</html>
